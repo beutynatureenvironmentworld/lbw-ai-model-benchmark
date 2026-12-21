@@ -99,9 +99,9 @@ def gguf(stage):
                     raise RuntimeError("Model loading timeout")
                 load_seconds = round(time.monotonic()-t, 2)
                 if kind == "coder":
-                    prompt = 'Return only one JSON object with "action":"lift", "object":"box", "duration":2. No markdown.'
+                    prompt = 'A person lifts a box for two seconds. Return only an object with action, object, and numeric duration (seconds). Use lowercase values. No markdown.'
                 elif kind == "reasoning":
-                    prompt = "What is 7 + 5? Give the number 12 as the final answer."
+                    prompt = "What is 7 + 5? Give the final answer as a number."
                 else:
                     b = io.BytesIO()
                     image().save(b, format="PNG")
