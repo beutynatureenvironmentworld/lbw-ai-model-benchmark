@@ -16,7 +16,7 @@ GIB = 1024**3
 MODELS = {
     "coder-7b": ("Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", "Q4_K_M", "coder"),
     "coder-14b": ("Qwen/Qwen2.5-Coder-14B-Instruct-GGUF", "Q4_K_M", "coder"),
-    "coder-30b": ("ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF", "Q4_K_M", "coder"),
+    "coder-30b": ("unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF", "Q2_K", "coder"),
     "deepseek": ("lmstudio-community/DeepSeek-R1-Distill-Qwen-1.5B-GGUF", "Q4_K_M", "reasoning"),
     "qwen25-vl": ("ggml-org/Qwen2.5-VL-3B-Instruct-GGUF", "Q4_K_M", "vision"),
     "qwen3-vl": ("ggml-org/Qwen3-VL-2B-Instruct-GGUF", "Q8_0", "vision"),
@@ -50,7 +50,18 @@ def gguf(stage):
     repo, quant, kind = MODELS[stage]
     info = HfApi().model_info(repo, files_metadata=True, token=False)
     files = [s for s in info.siblings if s.rfilename.lower().endswith(".gguf")]
-    weights = [s for s in files if quant.lower() in s.rfilename.lower() and "mmproj" not in s.rfilename.lower()]
+    # Prefer one complete file; never download both a monolith and its shards.
+    pattern = re.compile(r"[-_]" + re.escape(quant.lower()) + r"(?:-\d{5}-of-\d{5})?\.gguf$")
+    weights = [s for s in files if pattern.search(s.rfilename.lower()) and "mmproj" not in s.rfilename.lower()]
+    singles = [s for s in weights if not re.search(r"-\d{5}-of-\d{5}\.gguf$", s.rfilename)]
+    if singles:
+        if len(singles) != 1:
+            raise RuntimeError("Ambiguous complete model files")
+        weights = singles
+    elif weights:
+        shards = [re.search(r"-(\d{5})-of-(\d{5})\.gguf$", s.rfilename) for s in weights]
+        if any(m is None for m in shards) or len({m[2] for m in shards}) != 1 or sorted(int(m[1]) for m in shards) != list(range(1, int(shards[0][2])+1)):
+            raise RuntimeError("Incomplete or ambiguous model shards")
     if not weights:
         raise RuntimeError("No matching quantization")
     if kind == "vision":
@@ -133,7 +144,7 @@ def florence():
     import torch
     from huggingface_hub import HfApi
     from transformers import AutoProcessor, Florence2ForConditionalGeneration
-    repo = "microsoft/Florence-2-base"
+    repo = "florence-community/Florence-2-base-ft"
     info = HfApi().model_info(repo, files_metadata=True, token=False)
     n = sum(s.size or 0 for s in info.siblings if s.rfilename.endswith(".safetensors"))
     if not n or not headroom(n, os.environ["RUNNER_TEMP"]):
@@ -143,12 +154,16 @@ def florence():
     processor = AutoProcessor.from_pretrained(repo, revision=info.sha, trust_remote_code=False, token=False)
     model = Florence2ForConditionalGeneration.from_pretrained(repo, revision=info.sha, use_safetensors=True, trust_remote_code=False, token=False).eval()
     im = image()
+    t = time.monotonic()
     with torch.inference_mode():
-        generated = model.generate(**processor(text="<CAPTION>", images=im, return_tensors="pt"), max_new_tokens=64)
-    output = processor.batch_decode(generated, skip_special_tokens=True)[0]
-    report("SMOKE_PASS" if output.strip() else "OUTPUT_CHECK_FAILED", model=repo, revision=info.sha, output=output)
-    if not output.strip():
-        raise RuntimeError("Empty caption")
+        generated = model.generate(**processor(text="<DETAILED_CAPTION>", images=im, return_tensors="pt"), max_new_tokens=96, num_beams=3)
+    raw = processor.batch_decode(generated, skip_special_tokens=False)[0]
+    parsed = processor.post_process_generation(raw, task="<DETAILED_CAPTION>", image_size=im.size)
+    output = str(parsed.get("<DETAILED_CAPTION>", ""))
+    ok = bool(re.search(r"\bred\b", output, re.I) and re.search(r"\bblue\b", output, re.I) and re.search(r"circle|round|oval", output, re.I) and re.search(r"square|rectangle", output, re.I))
+    report("SMOKE_PASS" if ok else "OUTPUT_CHECK_FAILED", model=repo, revision=info.sha, inference_seconds=round(time.monotonic()-t,2), output=output)
+    if not ok:
+        raise RuntimeError("Caption did not describe both shapes and colors")
 
 def vosk():
     import wave
