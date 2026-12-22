@@ -31,4 +31,6 @@ Read Actions job logs and job summaries for LBW_RESULT records. Only a real succ
 - Florence-2 base-ft: native CPU inference 3.5s, caption recognized red circle and blue rectangle.
 - Qwen3-Coder 30B Q2_K: weights 10.49 GiB, available RAM 14.71 GiB, checksum verified; inference 8.06s, exact JSON passed. Q4 is still resource-blocked.
 - MFA: word intervals learn 0.00–0.36s, beautiful 0.42–0.94s, words 0.97–1.52s; passed.
-- Qwen2.5-Coder 14B Q4_K_M: 8.37 GiB, loaded/inferred in 10.74s, exact JSON failed because action was conjugated. [One follow-up](https://github.com/beutynatureenvironmentworld/lbw-ai-model-benchmark/actions/runs/51027469045) with explicit base-form requirement, same check, in progress.
+- Qwen2.5-Coder 14B Q4_K_M: 8.37 GiB, loaded/inferred in 10.74s, exact JSON failed because action was conjugated. [One follow-up](https://github.com/beutynatureenvironmentworld/lbw-ai-model-benchmark/actions/runs/51027469045) with explicit base-form requirement, same check: SMOKE_PASS, 14.35s inference, correct exact JSON.
+
+All ten benchmark stages now have a verified smoke pass across the three linked runs. No further automatic benchmark run is needed; the workflow has no schedule. Do not edit workflow merely to repeat completed stages. These are ephemeral CPU research tests, not durable installations or production QA validation. Qwen3-Coder Q2_K is a lower-precision fallback and needs more representative accuracy tests before deployment.
