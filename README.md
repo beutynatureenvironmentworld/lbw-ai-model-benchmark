@@ -3,20 +3,26 @@
 Independent research for original educational animation. Public source only; no private lesson files, credentials, uploads, or production publishing integrations.
 
 ## Execution
-GitHub standard public Ubuntu CPU runners only. The initial push of the benchmark workflow starts a bounded matrix automatically. Manual dispatch is available for targeted reruns. No recurring schedule, GPU, premium runner, cache, or uploaded artifact. Each job uses an isolated ephemeral runner, with a timeout and at most two concurrent jobs. Model downloads use public Hugging Face repositories with anonymous access. RAM/disk guards may block oversized weights before downloading.
+GitHub standard public Ubuntu CPU runners only. A push of the benchmark workflow starts the outstanding stages only. Manual dispatch is available for targeted reruns; the default matrix is the four previously outstanding stages. No recurring schedule, GPU, premium runner, cache, or uploaded artifact. Each job uses an isolated ephemeral runner, with a timeout and at most two concurrent jobs. Model downloads use public Hugging Face repositories with anonymous access. RAM/disk guards may block oversized weights before downloading.
 
 | Stage | Purpose |
 | --- | --- |
 | coder-7b | Qwen2.5-Coder 7B, Q4_K_M |
 | coder-14b | Qwen2.5-Coder 14B, Q4_K_M |
-| coder-30b | Qwen3-Coder 30B A3B, Q4_K_M; likely resource-blocked |
+| coder-30b | Qwen3-Coder 30B A3B, Q2_K fallback; subject to the same resource guard |
 | deepseek | DeepSeek-R1-Distill-Qwen-1.5B Q4_K_M |
 | qwen25-vl | Qwen2.5-VL 3B GGUF vision |
 | qwen3-vl | Qwen3-VL 2B GGUF vision |
-| florence | Florence-2 base native Transformers CPU |
+| florence | Florence-2 base-ft native Transformers CPU |
 | manim | Original authored animation render |
 | vosk | Synthetic English speech recognition |
-| mfa | Montreal Forced Aligner installation and version check (alignment pending) |
+| mfa | Montreal Forced Aligner synthetic speech word alignment and timestamp checks |
 
 ## Evidence and safety
 Read Actions job logs and job summaries for LBW_RESULT records. Only a real successful output check is a smoke pass. An install pass is not an alignment pass; a smoke pass is not a production quality approval. Resource-blocked stages are not installed. Model output is treated as inert data; no arbitrary generated code, model-repository Python, pickled model weights, or remote-code trust. No deployment to Oracle or YouTube. Model files exist only for the duration of the job. Record results before rerunning completed stages.
+
+## Checkpoint — 2026-12-22
+
+- [Initial run](https://github.com/beutynatureenvironmentworld/lbw-ai-model-benchmark/actions/runs/50742657507): verified log-level smoke passes for coder-7b, deepseek, qwen3-vl, qwen25-vl, manim, vosk. MFA installed but alignment was untested. Florence tokenizer failed; 14B selection double-counted monolithic and split files; 30B Q4 exceeded RAM.
+- [Targeted repair run](https://github.com/beutynatureenvironmentworld/lbw-ai-model-benchmark/actions/runs/51026704739): queued, not yet validated. Native converted Florence checkpoint, unique GGUF selection, Q2_K 30B fallback, MFA word-alignment test. No completed stages rerun. Standard public CPU only; no model storage or cache retained; no production deployment.
+- Oracle Hyderabad remains a lightweight controller: observed 2.5 GiB filesystem free and about 619 MiB RAM available. ModelScope existing 2-vCPU/16-GB studio is sleeping; do not assume installation or persistent availability.
