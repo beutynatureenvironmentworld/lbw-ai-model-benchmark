@@ -54,7 +54,28 @@ case "$stage" in
     command -v conda || { echo "LBW_RESULT MFA_BLOCKED_NO_CONDA"; exit 1; }
     conda create -y -p "$RUNNER_TEMP/mfa-env" --override-channels -c conda-forge montreal-forced-aligner
     conda run -p "$RUNNER_TEMP/mfa-env" mfa version
-    echo 'LBW_RESULT {"stage":"mfa","status":"INSTALL_PASS_ALIGNMENT_PENDING"}' | tee -a "$GITHUB_STEP_SUMMARY"
+    export MFA_ROOT_DIR="$RUNNER_TEMP/mfa-data"
+    conda run -p "$RUNNER_TEMP/mfa-env" mfa model download acoustic english_us_arpa
+    conda run -p "$RUNNER_TEMP/mfa-env" mfa model download dictionary english_us_arpa
+    sudo apt-get update -qq
+    sudo apt-get install -y --no-install-recommends espeak-ng ffmpeg
+    mkdir -p "$RUNNER_TEMP/mfa-corpus" "$RUNNER_TEMP/mfa-output"
+    espeak-ng -v en-us -s 135 -w "$RUNNER_TEMP/mfa-voice.wav" "Learn beautiful words."
+    ffmpeg -v error -i "$RUNNER_TEMP/mfa-voice.wav" -ar 16000 -ac 1 "$RUNNER_TEMP/mfa-corpus/lesson.wav"
+    printf 'learn beautiful words\n' > "$RUNNER_TEMP/mfa-corpus/lesson.lab"
+    conda run -p "$RUNNER_TEMP/mfa-env" mfa align "$RUNNER_TEMP/mfa-corpus" english_us_arpa english_us_arpa "$RUNNER_TEMP/mfa-output" --num_jobs 1 --clean
+    python - "$RUNNER_TEMP/mfa-output/lesson.TextGrid" <<'PY'
+import pathlib, sys, re, json, os
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+times = re.findall(r'xmin\s*=\s*([\d.]+)\s*\n\s*xmax\s*=\s*([\d.]+)\s*\n\s*text\s*=\s*"([^"]*)"', s)
+words = [(float(a),float(b),w) for a,b,w in times if w in ("learn","beautiful","words")]
+assert [w for a,b,w in words] == ["learn","beautiful","words"], words
+assert all(b>a for a,b,w in words) and all(words[i][1]<=words[i+1][0]+0.001 for i in range(2)), words
+line = "LBW_RESULT " + json.dumps({"stage":"mfa","status":"SMOKE_PASS","word_intervals":words})
+print(line)
+with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f: f.write(line+"\n")
+PY
     ;;
   *) exit 2 ;;
 esac
