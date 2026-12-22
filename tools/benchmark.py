@@ -110,7 +110,7 @@ def gguf(stage):
                     raise RuntimeError("Model loading timeout")
                 load_seconds = round(time.monotonic()-t, 2)
                 if kind == "coder":
-                    prompt = 'A person lifts a box for two seconds. Return only an object with action, object, and numeric duration (seconds). Use lowercase values. No markdown.'
+                    prompt = 'A person lifts a box for two seconds. Return only an object with action, object, and numeric duration (seconds). Use lowercase values and the dictionary base form of the action verb (not a conjugated verb). No markdown.'
                 elif kind == "reasoning":
                     prompt = "What is 7 + 5? Give the final answer as a number."
                 else:
